@@ -125,18 +125,42 @@ $('mediaFiles').addEventListener('change',e=>{
  urls=files.map(f=>URL.createObjectURL(f));render();
 });
 function render(){
- const stage=$('stage');stage.innerHTML='';
- if(!files.length){stage.textContent='اختاري ملفات للعرض.';$('counter').textContent='';return}
- const f=files[index],url=urls[index];
- if(f.type.startsWith('video/')){
-  const v=document.createElement('video');v.src=url;v.controls=true;v.autoplay=playing;v.loop=true;v.playsInline=true;stage.appendChild(v);
- }else{
-  const img=document.createElement('img');img.id='preview';img.src=url;img.alt='الصورة المختارة';stage.appendChild(img);
+ const stage=$('stage');
+ stage.innerHTML='';
+
+ if(!files.length){
+  stage.textContent='اختاري ملفات للعرض.';
+  $('counter').textContent='';
+  return;
  }
+
+ const f=files[index],url=urls[index];
+
+ if(f.type.startsWith('video/')){
+  const v=document.createElement('video');
+  v.src=url;
+  v.controls=false;
+  v.loop=true;
+  v.playsInline=true;
+  v.setAttribute('playsinline','');
+  v.preload='auto';
+
+  v.addEventListener('canplay',()=>{
+   if(playing){
+    v.play().catch(()=>{});
+   }
+  },{once:true});
+
+  stage.appendChild(v);
+ }else{
+  const img=document.createElement('img');
+  img.id='preview';
+  img.src=url;
+  img.alt='الصورة المختارة';
+  stage.appendChild(img);
+ }
+
  $('counter').textContent=(index+1)+' / '+files.length;
-}
- function toggleExpand(){
-  $('stage').classList.toggle('expanded');
 }
 function next(){if(!files.length)return;index=(index+1)%files.length;render();if(conn&&conn.open)conn.send('next');}
 function previous(){if(!files.length)return;index=(index-1+files.length)%files.length;render();if(conn&&conn.open)conn.send('previous');}
