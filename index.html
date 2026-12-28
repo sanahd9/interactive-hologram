@@ -9,14 +9,14 @@
 <style>
 :root{
   color-scheme:dark;
-  font-family:system-ui,-apple-system,sans-serif
+  font-family:system-ui,-apple-system,sans-serif;
 }
 *{box-sizing:border-box}
 body{
   margin:0;
   background:#07111f;
   color:#eef7ff;
-  padding:20px
+  padding:20px;
 }
 main{max-width:720px;margin:auto}
 h1{color:#65e5ff}
@@ -25,7 +25,7 @@ h1{color:#65e5ff}
   border:1px solid #24435f;
   border-radius:18px;
   padding:18px;
-  margin:14px 0
+  margin:14px 0;
 }
 button,input{
   font:inherit;
@@ -35,38 +35,40 @@ button,input{
   border:1px solid #42617d;
   background:#172f49;
   color:white;
-  max-width:100%
+  max-width:100%;
 }
 button{
   background:#087eaa;
   border:0;
   font-weight:700;
-  cursor:pointer
+  cursor:pointer;
 }
 .small{
   color:#a9c4d8;
   font-size:.92rem;
-  line-height:1.7
+  line-height:1.7;
 }
 .hidden{display:none}
 .row{
   display:flex;
   flex-wrap:wrap;
-  gap:8px
+  gap:8px;
 }
 #status{color:#8ff0bd}
+
 #stage{
   position:relative;
   width:100%;
   min-height:100px;
 }
-#stage video,#stage img{
+#stage video,
+#stage img{
   display:block;
   width:100%;
   max-height:55vh;
   background:#000;
   border-radius:14px;
-  object-fit:contain
+  object-fit:contain;
 }
 #stage.expanded{
   position:fixed;
@@ -82,7 +84,7 @@ button{
   display:flex;
   align-items:center;
   justify-content:center;
-  border-radius:0
+  border-radius:0;
 }
 #stage.expanded video,
 #stage.expanded img{
@@ -91,7 +93,7 @@ button{
   max-width:100%;
   max-height:100%;
   object-fit:contain;
-  border-radius:0
+  border-radius:0;
 }
 #minimizeBtn{
   position:absolute;
@@ -109,13 +111,13 @@ button{
   font-size:20px;
   display:flex;
   align-items:center;
-  justify-content:center
+  justify-content:center;
 }
 #camera{
   width:100%;
   max-height:55vh;
   background:#000;
-  border-radius:14px
+  border-radius:14px;
 }
 </style>
 </head>
@@ -145,10 +147,10 @@ button{
 <input id="mediaFiles" type="file" accept="image/*,video/*" multiple>
 
 <div class="row">
-<button onclick="previous()">السابق</button>
 <button onclick="next()">التالي</button>
+<button onclick="previous()">السابق</button>
 <button onclick="togglePlay()">تشغيل / إيقاف</button>
-<button onclick="toggleExpand()">تكبير العرض</button>
+<button onclick="toggleExpand()">تكبير / تصغير العرض</button>
 </div>
 
 <div id="stage"></div>
@@ -163,7 +165,7 @@ button{
 <section id="control" class="panel hidden">
 <h2>جوال التحكم</h2>
 <p class="small">
-اسمحي باستخدام الكاميرا، ثم استخدمي الأزرار للتحكم.
+اسمحي باستخدام الكاميرا، واستخدمي الأزرار للتحكم.
 </p>
 
 <video id="camera" autoplay playsinline muted></video>
@@ -181,7 +183,7 @@ button{
 <button onclick="connectDisplay()">اتصال بجوال العرض</button>
 
 <p class="small">
-الإيماءات التجريبية غير مفعّلة في هذه النسخة.
+الإيماءات غير مفعّلة في هذه النسخة.
 </p>
 </section>
 
@@ -192,11 +194,14 @@ button{
 <script>
 let peer=null;
 let conn=null;
+
 let files=[];
+let urls=[];
 let index=0;
 let playing=true;
-let urls=[];
 let expanded=false;
+
+let renderVersion=0;
 
 const $=id=>document.getElementById(id);
 
@@ -248,6 +253,8 @@ function setupConn(){
   });
 
   conn.on('data',cmd=>{
+    // تنفيذ أوامر التحكم محليًا دون إعادة إرسالها
+
     if(cmd==='next')changeMedia(1);
     if(cmd==='previous')changeMedia(-1);
     if(cmd==='pause')pause();
@@ -261,7 +268,9 @@ function setupConn(){
 
 function connectPeer(){
   const id=$('peerId').value.trim();
+
   if(!id)return alert('اكتبي رمز جوال التحكم أولًا.');
+  if(!peer)return alert('انتظري حتى يظهر رمز الجهاز.');
 
   conn=peer.connect(id);
   setupConn();
@@ -269,7 +278,9 @@ function connectPeer(){
 
 function connectDisplay(){
   const id=$('displayId').value.trim();
+
   if(!id)return alert('اكتبي رمز جوال العرض أولًا.');
+  if(!peer)return alert('انتظري حتى يظهر رمز الجهاز.');
 
   conn=peer.connect(id);
   setupConn();
@@ -283,16 +294,31 @@ function send(cmd){
   }
 }
 
+/* تنظيف الفيديو القديم */
+
+function stopCurrentVideo(){
+  const old=$('stage').querySelector('video');
+
+  if(old){
+    old.pause();
+    old.removeAttribute('src');
+    old.load();
+  }
+}
+
 /* تحميل الملفات */
 
 $('mediaFiles').addEventListener('change',e=>{
+  stopCurrentVideo();
+
   urls.forEach(url=>URL.revokeObjectURL(url));
 
   files=Array.from(e.target.files||[]);
-  urls=files.map(f=>URL.createObjectURL(f));
+  urls=files.map(file=>URL.createObjectURL(file));
 
   index=0;
   playing=true;
+
   render();
 });
 
@@ -300,7 +326,10 @@ $('mediaFiles').addEventListener('change',e=>{
 
 function render(){
   const stage=$('stage');
-  stage.innerHTML='';
+  const version=++renderVersion;
+
+  stopCurrentVideo();
+  stage.replaceChildren();
 
   if(!files.length){
     stage.textContent='اختاري ملفات للعرض.';
@@ -308,42 +337,59 @@ function render(){
     return;
   }
 
-  const f=files[index];
+  const file=files[index];
   const url=urls[index];
 
-  if(f.type.startsWith('video/')){
-    const v=document.createElement('video');
+  if(file.type.startsWith('video/')){
+    const video=document.createElement('video');
 
-    v.src=url;
-    v.controls=false;
-    v.loop=true;
-    v.playsInline=true;
-    v.muted=true;
-    v.setAttribute('playsinline','');
-    v.preload='auto';
+    video.controls=false;
+    video.loop=true;
+    video.playsInline=true;
+    video.muted=true;
+    video.defaultMuted=true;
 
-    stage.appendChild(v);
+    video.setAttribute('playsinline','');
+    video.setAttribute('muted','');
+    video.preload='auto';
 
-    if(playing){
-      const startVideo=()=>{
-        if(playing && stage.contains(v)){
-          v.play().catch(()=>{
-            $('status').textContent=
-              'اضغطي تشغيل من جوال العرض إذا منع Safari التشغيل التلقائي.';
-          });
+    video.addEventListener('error',()=>{
+      if(version!==renderVersion)return;
+
+      $('status').textContent=
+        'تعذر تحميل هذا الفيديو. جربي الانتقال للفيديو التالي.';
+    });
+
+    function startWhenReady(){
+      if(version!==renderVersion)return;
+      if(!stage.contains(video))return;
+      if(!playing)return;
+
+      video.play().catch(()=>{
+        if(version===renderVersion){
+          $('status').textContent=
+            'تعذر التشغيل التلقائي. جربي زر التشغيل من جوال العرض.';
         }
-      };
-
-      if(v.readyState>=2){
-        startVideo();
-      }else{
-        v.addEventListener('canplay',startVideo,{once:true});
-      }
+      });
     }
+
+    video.addEventListener('canplay',startWhenReady,{once:true});
+
+    stage.appendChild(video);
+
+    video.src=url;
+    video.load();
+
+    if(video.readyState>=3){
+      startWhenReady();
+    }
+
   }else{
     const img=document.createElement('img');
+
     img.src=url;
     img.alt='الصورة المختارة';
+
     stage.appendChild(img);
   }
 
@@ -358,17 +404,18 @@ function changeMedia(direction){
   if(!files.length)return;
 
   index=(index+direction+files.length)%files.length;
+
   render();
 }
 
+// أزرار جوال العرض لا ترسل أوامر للطرف الآخر
+
 function next(){
   changeMedia(1);
-  send('next');
 }
 
 function previous(){
   changeMedia(-1);
-  send('previous');
 }
 
 /* التشغيل والإيقاف */
@@ -376,27 +423,29 @@ function previous(){
 function pause(){
   playing=false;
 
-  const v=$('stage').querySelector('video');
-  if(v)v.pause();
+  const video=$('stage').querySelector('video');
+
+  if(video)video.pause();
 }
 
 function play(){
   playing=true;
 
-  const v=$('stage').querySelector('video');
-  if(!v)return;
+  const video=$('stage').querySelector('video');
 
-  v.play().catch(()=>{
-    $('status').textContent='تعذر تشغيل الفيديو. جرّبي التشغيل من جوال العرض.';
+  if(!video)return;
+
+  video.play().catch(()=>{
+    $('status').textContent='تعذر تشغيل الفيديو. جربي من جوال العرض.';
   });
 }
 
 function togglePlay(){
-  const v=$('stage').querySelector('video');
+  const video=$('stage').querySelector('video');
 
-  if(!v)return;
+  if(!video)return;
 
-  if(v.paused){
+  if(video.paused){
     play();
   }else{
     pause();
@@ -420,25 +469,28 @@ function toggleExpand(){
 function addMinimizeButton(){
   if($('minimizeBtn'))return;
 
-  const btn=document.createElement('button');
+  const button=document.createElement('button');
 
-  btn.id='minimizeBtn';
-  btn.textContent='×';
-  btn.type='button';
-  btn.setAttribute('aria-label','تصغير العرض');
+  button.id='minimizeBtn';
+  button.type='button';
+  button.textContent='×';
+  button.setAttribute('aria-label','تصغير العرض');
 
-  btn.onclick=()=>{
+  button.onclick=()=>{
     expanded=false;
+
     $('stage').classList.remove('expanded');
+
     removeMinimizeButton();
   };
 
-  $('stage').appendChild(btn);
+  $('stage').appendChild(button);
 }
 
 function removeMinimizeButton(){
-  const btn=$('minimizeBtn');
-  if(btn)btn.remove();
+  const button=$('minimizeBtn');
+
+  if(button)button.remove();
 }
 
 /* الكاميرا */
@@ -452,6 +504,7 @@ async function startCamera(){
         video:{facingMode:'user'},
         audio:false
       });
+
   }catch(e){
     $('status').textContent=
       'تعذر فتح الكاميرا. تأكدي من إذن الكاميرا.';
