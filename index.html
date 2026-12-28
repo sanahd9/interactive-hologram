@@ -17,6 +17,30 @@ video, #preview{width:100%;max-height:55vh;background:#000;border-radius:14px;ob
 .hidden{display:none}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 #status{color:#8ff0bd}
+#stage.expanded{
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  width:100vw;
+  height:100vh;
+  height:100dvh;
+  margin:0;
+  padding:0;
+  background:#000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:0;
+}
+#stage.expanded video,
+#stage.expanded img{
+  width:100%;
+  height:100%;
+  max-height:none;
+  max-width:100%;
+  object-fit:contain;
+  border-radius:0;
+}
 </style>
 </head>
 <body><main>
@@ -38,6 +62,7 @@ video, #preview{width:100%;max-height:55vh;background:#000;border-radius:14px;ob
 <div class="row">
 <button onclick="previous()">السابق</button><button onclick="next()">التالي</button>
 <button onclick="togglePlay()">تشغيل / إيقاف</button>
+ <button onclick="toggleExpand()">تكبير / تصغير العرض</button>
 </div>
 <div id="stage"></div>
 <p id="counter" class="small"></p>
@@ -109,6 +134,9 @@ function render(){
   const img=document.createElement('img');img.id='preview';img.src=url;img.alt='الصورة المختارة';stage.appendChild(img);
  }
  $('counter').textContent=(index+1)+' / '+files.length;
+}
+ function toggleExpand(){
+  $('stage').classList.toggle('expanded');
 }
 function next(){if(!files.length)return;index=(index+1)%files.length;render();if(conn&&conn.open)conn.send('next');}
 function previous(){if(!files.length)return;index=(index-1+files.length)%files.length;render();if(conn&&conn.open)conn.send('previous');}
