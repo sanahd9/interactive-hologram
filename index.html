@@ -1,51 +1,134 @@
+
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Interactive Hologram</title>
+
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
-body{margin:0;background:#07111f;color:#eef7ff;padding:20px}
+:root{
+  color-scheme:dark;
+  font-family:system-ui,-apple-system,sans-serif
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#07111f;
+  color:#eef7ff;
+  padding:20px
+}
 main{max-width:720px;margin:auto}
 h1{color:#65e5ff}
-.panel{background:#102238;border:1px solid #24435f;border-radius:18px;padding:18px;margin:14px 0}
-button,input,select{font:inherit;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #42617d;background:#172f49;color:white;max-width:100%}
-button{background:#087eaa;border:0;font-weight:700}
-video, #preview{width:100%;max-height:55vh;background:#000;border-radius:14px;object-fit:contain}
-.small{color:#a9c4d8;font-size:.92rem;line-height:1.7}
+.panel{
+  background:#102238;
+  border:1px solid #24435f;
+  border-radius:18px;
+  padding:18px;
+  margin:14px 0
+}
+button,input{
+  font:inherit;
+  margin:6px 0;
+  padding:12px;
+  border-radius:10px;
+  border:1px solid #42617d;
+  background:#172f49;
+  color:white;
+  max-width:100%
+}
+button{
+  background:#087eaa;
+  border:0;
+  font-weight:700;
+  cursor:pointer
+}
+.small{
+  color:#a9c4d8;
+  font-size:.92rem;
+  line-height:1.7
+}
 .hidden{display:none}
-.row{display:flex;flex-wrap:wrap;gap:8px}
+.row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px
+}
 #status{color:#8ff0bd}
+#stage{
+  position:relative;
+  width:100%;
+  min-height:100px;
+}
+#stage video,#stage img{
+  display:block;
+  width:100%;
+  max-height:55vh;
+  background:#000;
+  border-radius:14px;
+  object-fit:contain
+}
 #stage.expanded{
   position:fixed;
   inset:0;
   z-index:9999;
-  width:100vw;
-  height:100vh;
+  width:100%;
+  height:100%;
   height:100dvh;
+  min-height:0;
   margin:0;
   padding:0;
   background:#000;
   display:flex;
   align-items:center;
   justify-content:center;
-  border-radius:0;
+  border-radius:0
 }
 #stage.expanded video,
 #stage.expanded img{
   width:100%;
   height:100%;
-  max-height:none;
   max-width:100%;
+  max-height:100%;
   object-fit:contain;
-  border-radius:0;
+  border-radius:0
+}
+#minimizeBtn{
+  position:absolute;
+  top:14px;
+  right:14px;
+  z-index:10002;
+  width:36px;
+  height:36px;
+  padding:0;
+  margin:0;
+  border:1px solid rgba(255,255,255,.4);
+  border-radius:50%;
+  background:rgba(0,0,0,.65);
+  color:white;
+  font-size:20px;
+  display:flex;
+  align-items:center;
+  justify-content:center
+}
+#camera{
+  width:100%;
+  max-height:55vh;
+  background:#000;
+  border-radius:14px
 }
 </style>
 </head>
-<body><main>
+
+<body>
+<main>
+
 <h1>الهولوغرام التفاعلي</h1>
-<p class="small">افتحي الرابط على الجهازين مع اتصال الإنترنت. اختاري وضعًا مختلفًا لكل جهاز.</p>
+<p class="small">
+افتحي الرابط على الجهازين مع اتصال الإنترنت.
+اختاري وضعًا مختلفًا لكل جهاز.
+</p>
+
 <section class="panel">
 <h2>اختيار وضع الجهاز</h2>
 <div class="row">
@@ -57,159 +140,324 @@ video, #preview{width:100%;max-height:55vh;background:#000;border-radius:14px;ob
 
 <section id="display" class="panel hidden">
 <h2>جوال العرض</h2>
-<p class="small">اختاري الصور والفيديوهات من هذا الجهاز. ستظهر هنا بالترتيب.</p>
+<p class="small">اختاري الصور والفيديوهات من هذا الجهاز.</p>
+
 <input id="mediaFiles" type="file" accept="image/*,video/*" multiple>
+
 <div class="row">
-<button onclick="previous()">السابق</button><button onclick="next()">التالي</button>
+<button onclick="previous()">السابق</button>
+<button onclick="next()">التالي</button>
 <button onclick="togglePlay()">تشغيل / إيقاف</button>
- <button onclick="toggleExpand()">تكبير / تصغير العرض</button>
+<button onclick="toggleExpand()">تكبير العرض</button>
 </div>
+
 <div id="stage"></div>
 <p id="counter" class="small"></p>
+
 <p class="small">رمز الربط: <b id="myId">جارٍ الاتصال...</b></p>
-<p class="small">أدخلي رمز جوال التحكم هنا إذا ظهر لديه:</p>
+<p class="small">أدخلي رمز جوال التحكم:</p>
 <input id="peerId" placeholder="رمز جوال التحكم">
 <button onclick="connectPeer()">ربط الجهازين</button>
 </section>
 
 <section id="control" class="panel hidden">
 <h2>جوال التحكم</h2>
-<p class="small">اسمحي باستخدام الكاميرا، ثم أظهري يدك أمامها. يمكنك أيضًا استخدام الأزرار للتأكد من الاتصال.</p>
+<p class="small">
+اسمحي باستخدام الكاميرا، ثم استخدمي الأزرار للتحكم.
+</p>
+
 <video id="camera" autoplay playsinline muted></video>
+
 <div class="row">
-<button onclick="send('next')">التالي</button><button onclick="send('previous')">السابق</button>
-<button onclick="send('pause')">إيقاف</button><button onclick="send('play')">تشغيل</button>
+<button onclick="send('next')">التالي</button>
+<button onclick="send('previous')">السابق</button>
+<button onclick="send('pause')">إيقاف</button>
+<button onclick="send('play')">تشغيل</button>
 </div>
+
 <p class="small">رمز هذا الجهاز: <b id="controlId">جارٍ الاتصال...</b></p>
 <p class="small">أدخلي رمز جوال العرض:</p>
 <input id="displayId" placeholder="رمز جوال العرض">
 <button onclick="connectDisplay()">اتصال بجوال العرض</button>
-<p class="small">الإيماءات التجريبية تحتاج مكتبة التعرف على اليد، وهذه النسخة تستخدم الأزرار كتحكم أساسي لتفادي تعطل العرض على بعض إصدارات Safari.</p>
+
+<p class="small">
+الإيماءات التجريبية غير مفعّلة في هذه النسخة.
+</p>
 </section>
+
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
 <script>
-let peer=null, conn=null, files=[], index=0, playing=true, urls=[];
+let peer=null;
+let conn=null;
+let files=[];
+let index=0;
+let playing=true;
+let urls=[];
+let expanded=false;
+
 const $=id=>document.getElementById(id);
+
+/* اختيار وضع الجهاز */
+
 function showMode(mode){
- $('display').classList.toggle('hidden',mode!=='display');
- $('control').classList.toggle('hidden',mode!=='control');
- $('status').textContent='الحالة: وضع '+(mode==='display'?'العرض':'التحكم')+' مفعل.';
- if(!peer) initPeer(mode);
- if(mode==='control') startCamera();
+  $('display').classList.toggle('hidden',mode!=='display');
+  $('control').classList.toggle('hidden',mode!=='control');
+
+  $('status').textContent=
+    'الحالة: وضع '+(mode==='display'?'العرض':'التحكم')+' مفعل.';
+
+  if(!peer)initPeer();
+
+  if(mode==='control')startCamera();
 }
-function initPeer(mode){
- if(!window.Peer){$('status').textContent='تعذر تحميل خدمة الربط. تحققي من الإنترنت.';return}
- peer=new Peer();
- peer.on('open',id=>{ $('myId').textContent=id; $('controlId').textContent=id; });
- peer.on('connection',c=>{conn=c; setupConn(); $('status').textContent='تم اتصال الجهاز الآخر.';});
- peer.on('error',e=>{$('status').textContent='مشكلة اتصال: '+e.type;});
+
+/* الاتصال */
+
+function initPeer(){
+  if(!window.Peer){
+    $('status').textContent='تعذر تحميل خدمة الربط.';
+    return;
+  }
+
+  peer=new Peer();
+
+  peer.on('open',id=>{
+    $('myId').textContent=id;
+    $('controlId').textContent=id;
+  });
+
+  peer.on('connection',c=>{
+    conn=c;
+    setupConn();
+    $('status').textContent='تم اتصال الجهاز الآخر.';
+  });
+
+  peer.on('error',e=>{
+    $('status').textContent='مشكلة اتصال: '+e.type;
+  });
 }
+
 function setupConn(){
- if(!conn)return;
- conn.on('data',cmd=>{if(cmd==='next')next();if(cmd==='previous')previous();if(cmd==='pause')pause();if(cmd==='play')play();});
- conn.on('open',()=>$('status').textContent='الجهازان متصلان.');
+  if(!conn)return;
+
+  conn.on('open',()=>{
+    $('status').textContent='الجهازان متصلان.';
+  });
+
+  conn.on('data',cmd=>{
+    if(cmd==='next')changeMedia(1);
+    if(cmd==='previous')changeMedia(-1);
+    if(cmd==='pause')pause();
+    if(cmd==='play')play();
+  });
+
+  conn.on('close',()=>{
+    $('status').textContent='انقطع الاتصال بين الجهازين.';
+  });
 }
+
 function connectPeer(){
- const id=$('peerId').value.trim(); if(!id)return alert('اكتبي رمز جوال التحكم أولًا.');
- conn=peer.connect(id);setupConn();
+  const id=$('peerId').value.trim();
+  if(!id)return alert('اكتبي رمز جوال التحكم أولًا.');
+
+  conn=peer.connect(id);
+  setupConn();
 }
+
 function connectDisplay(){
- const id=$('displayId').value.trim();if(!id)return alert('اكتبي رمز جوال العرض أولًا.');
- conn=peer.connect(id);setupConn();
+  const id=$('displayId').value.trim();
+  if(!id)return alert('اكتبي رمز جوال العرض أولًا.');
+
+  conn=peer.connect(id);
+  setupConn();
 }
-function send(cmd){if(conn&&conn.open)conn.send(cmd);else $('status').textContent='لم يتم الربط بعد. استخدمي رمز الجهاز الآخر.';}
+
+function send(cmd){
+  if(conn&&conn.open){
+    conn.send(cmd);
+  }else{
+    $('status').textContent='لم يتم الربط بعد.';
+  }
+}
+
+/* تحميل الملفات */
+
 $('mediaFiles').addEventListener('change',e=>{
- urls.forEach(URL.revokeObjectURL);urls=[];
- files=Array.from(e.target.files||[]);index=0;
- urls=files.map(f=>URL.createObjectURL(f));render();
+  urls.forEach(url=>URL.revokeObjectURL(url));
+
+  files=Array.from(e.target.files||[]);
+  urls=files.map(f=>URL.createObjectURL(f));
+
+  index=0;
+  playing=true;
+  render();
 });
+
+/* عرض الملف الحالي */
+
 function render(){
- const stage=$('stage');
- stage.innerHTML='';
-
- if(!files.length){
-  stage.textContent='اختاري ملفات للعرض.';
-  $('counter').textContent='';
-  return;
- }
-
- const f=files[index],url=urls[index];
-
- if(f.type.startsWith('video/')){
-  const v=document.createElement('video');
-  v.src=url;
-  v.controls=false;
-  v.loop=true;
-  v.playsInline=true;
-  v.setAttribute('playsinline','');
-  v.preload='auto';
-
-  v.addEventListener('canplay',()=>{
-   if(playing){
-    v.play().catch(()=>{});
-   }
-  },{once:true});
-
-  stage.appendChild(v);
- }else{
-  const img=document.createElement('img');
-  img.id='preview';
-  img.src=url;
-  img.alt='الصورة المختارة';
-  stage.appendChild(img);
- }
-
- $('counter').textContent=(index+1)+' / '+files.length;
-}
-function toggleExpand(){
   const stage=$('stage');
-  const expanded=stage.classList.toggle('expanded');
+  stage.innerHTML='';
+
+  if(!files.length){
+    stage.textContent='اختاري ملفات للعرض.';
+    $('counter').textContent='';
+    return;
+  }
+
+  const f=files[index];
+  const url=urls[index];
+
+  if(f.type.startsWith('video/')){
+    const v=document.createElement('video');
+
+    v.src=url;
+    v.controls=false;
+    v.loop=true;
+    v.playsInline=true;
+    v.muted=true;
+    v.setAttribute('playsinline','');
+    v.preload='auto';
+
+    stage.appendChild(v);
+
+    if(playing){
+      const startVideo=()=>{
+        if(playing && stage.contains(v)){
+          v.play().catch(()=>{
+            $('status').textContent=
+              'اضغطي تشغيل من جوال العرض إذا منع Safari التشغيل التلقائي.';
+          });
+        }
+      };
+
+      if(v.readyState>=2){
+        startVideo();
+      }else{
+        v.addEventListener('canplay',startVideo,{once:true});
+      }
+    }
+  }else{
+    const img=document.createElement('img');
+    img.src=url;
+    img.alt='الصورة المختارة';
+    stage.appendChild(img);
+  }
+
+  if(expanded)addMinimizeButton();
+
+  $('counter').textContent=(index+1)+' / '+files.length;
+}
+
+/* الانتقال بين الملفات */
+
+function changeMedia(direction){
+  if(!files.length)return;
+
+  index=(index+direction+files.length)%files.length;
+  render();
+}
+
+function next(){
+  changeMedia(1);
+  send('next');
+}
+
+function previous(){
+  changeMedia(-1);
+  send('previous');
+}
+
+/* التشغيل والإيقاف */
+
+function pause(){
+  playing=false;
+
+  const v=$('stage').querySelector('video');
+  if(v)v.pause();
+}
+
+function play(){
+  playing=true;
+
+  const v=$('stage').querySelector('video');
+  if(!v)return;
+
+  v.play().catch(()=>{
+    $('status').textContent='تعذر تشغيل الفيديو. جرّبي التشغيل من جوال العرض.';
+  });
+}
+
+function togglePlay(){
+  const v=$('stage').querySelector('video');
+
+  if(!v)return;
+
+  if(v.paused){
+    play();
+  }else{
+    pause();
+  }
+}
+
+/* تكبير وتصغير العرض */
+
+function toggleExpand(){
+  expanded=!expanded;
+
+  $('stage').classList.toggle('expanded',expanded);
 
   if(expanded){
     addMinimizeButton();
   }else{
-    const btn=document.getElementById('minimizeBtn');
-    if(btn)btn.remove();
+    removeMinimizeButton();
   }
 }
-  function addMinimizeButton(){
-  if(document.getElementById('minimizeBtn')) return;
+
+function addMinimizeButton(){
+  if($('minimizeBtn'))return;
 
   const btn=document.createElement('button');
-  btn.id='minimizeBtn';
-  btn.textContent='✕';
 
-  btn.style.cssText=`
-    position:fixed;
-    top:12px;
-    right:12px;
-    z-index:10001;
-    width:30px;
-    height:30px;
-    padding:0;
-    border:0;
-    border-radius:50%;
-    background:rgba(0,0,0,.5);
-    color:white;
-    font-size:15px;
-  `;
+  btn.id='minimizeBtn';
+  btn.textContent='×';
+  btn.type='button';
+  btn.setAttribute('aria-label','تصغير العرض');
 
   btn.onclick=()=>{
+    expanded=false;
     $('stage').classList.remove('expanded');
-    btn.remove();
+    removeMinimizeButton();
   };
 
-  document.body.appendChild(btn);
+  $('stage').appendChild(btn);
 }
-function next(){if(!files.length)return;index=(index+1)%files.length;render();if(conn&&conn.open)conn.send('next');}
-function previous(){if(!files.length)return;index=(index-1+files.length)%files.length;render();if(conn&&conn.open)conn.send('previous');}
-function pause(){playing=false;const v=$('stage').querySelector('video');if(v)v.pause();}
-function play(){playing=true;const v=$('stage').querySelector('video');if(v)v.play().catch(()=>{});}
-function togglePlay(){const v=$('stage').querySelector('video');if(v){if(v.paused)play();else pause();}}
+
+function removeMinimizeButton(){
+  const btn=$('minimizeBtn');
+  if(btn)btn.remove();
+}
+
+/* الكاميرا */
+
 async function startCamera(){
- try{$('camera').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});}
- catch(e){$('status').textContent='لم نتمكن من فتح الكاميرا. تأكدي من إذن الكاميرا وأن الصفحة تعمل عبر HTTPS.';}
+  try{
+    if($('camera').srcObject)return;
+
+    $('camera').srcObject=
+      await navigator.mediaDevices.getUserMedia({
+        video:{facingMode:'user'},
+        audio:false
+      });
+  }catch(e){
+    $('status').textContent=
+      'تعذر فتح الكاميرا. تأكدي من إذن الكاميرا.';
+  }
 }
 </script>
-</body></html>
+
+</body>
+</html>
