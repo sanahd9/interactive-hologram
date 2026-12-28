@@ -162,6 +162,9 @@ function render(){
 
  $('counter').textContent=(index+1)+' / '+files.length;
 }
+  function toggleExpand(){
+  $('stage').classList.toggle('expanded');
+}
 function next(){if(!files.length)return;index=(index+1)%files.length;render();if(conn&&conn.open)conn.send('next');}
 function previous(){if(!files.length)return;index=(index-1+files.length)%files.length;render();if(conn&&conn.open)conn.send('previous');}
 function pause(){playing=false;const v=$('stage').querySelector('video');if(v)v.pause();}
