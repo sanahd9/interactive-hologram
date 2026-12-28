@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Interactive Hologram</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
+body{margin:0;background:#07111f;color:#eef7ff;padding:20px}
+main{max-width:720px;margin:auto}
+h1{color:#65e5ff}
+.panel{background:#102238;border:1px solid #24435f;border-radius:18px;padding:18px;margin:14px 0}
+button,input,select{font:inherit;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #42617d;background:#172f49;color:white;max-width:100%}
+button{background:#087eaa;border:0;font-weight:700}
+video, #preview{width:100%;max-height:55vh;background:#000;border-radius:14px;object-fit:contain}
+.small{color:#a9c4d8;font-size:.92rem;line-height:1.7}
+.hidden{display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#status{color:#8ff0bd}
+</style>
+</head>
+<body><main>
+<h1>الهولوغرام التفاعلي</h1>
+<p class="small">افتحي الرابط على الجهازين مع اتصال الإنترنت. اختاري وضعًا مختلفًا لكل جهاز.</p>
+<section class="panel">
+<h2>اختيار وضع الجهاز</h2>
+<div class="row">
+<button onclick="showMode('display')">جوال العرض</button>
+<button onclick="showMode('control')">جوال التحكم</button>
+</div>
+<p id="status">الحالة: لم يتم اختيار وضع بعد.</p>
+</section>
+
+<section id="display" class="panel hidden">
+<h2>جوال العرض</h2>
+<p class="small">اختاري الصور والفيديوهات من هذا الجهاز. ستظهر هنا بالترتيب.</p>
+<input id="mediaFiles" type="file" accept="image/*,video/*" multiple>
+<div class="row">
+<button onclick="previous()">السابق</button><button onclick="next()">التالي</button>
+<button onclick="togglePlay()">تشغيل / إيقاف</button>
+</div>
+<div id="stage"></div>
+<p id="counter" class="small"></p>
+<p class="small">رمز الربط: <b id="myId">جارٍ الاتصال...</b></p>
+<p class="small">أدخلي رمز جوال التحكم هنا إذا ظهر لديه:</p>
+<input id="peerId" placeholder="رمز جوال التحكم">
+<button onclick="connectPeer()">ربط الجهازين</button>
+</section>
+
+<section id="control" class="panel hidden">
+<h2>جوال التحكم</h2>
+<p class="small">اسمحي باستخدام الكاميرا، ثم أظهري يدك أمامها. يمكنك أيضًا استخدام الأزرار للتأكد من الاتصال.</p>
+<video id="camera" autoplay playsinline muted></video>
+<div class="row">
+<button onclick="send('next')">التالي</button><button onclick="send('previous')">السابق</button>
+<button onclick="send('pause')">إيقاف</button><button onclick="send('play')">تشغيل</button>
+</div>
+<p class="small">رمز هذا الجهاز: <b id="controlId">جارٍ الاتصال...</b></p>
+<p class="small">أدخلي رمز جوال العرض:</p>
+<input id="displayId" placeholder="رمز جوال العرض">
+<button onclick="connectDisplay()">اتصال بجوال العرض</button>
+<p class="small">الإيماءات التجريبية تحتاج مكتبة التعرف على اليد، وهذه النسخة تستخدم الأزرار كتحكم أساسي لتفادي تعطل العرض على بعض إصدارات Safari.</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+let peer=null, conn=null, files=[], index=0, playing=true, urls=[];
+const $=id=>document.getElementById(id);
+function showMode(mode){
+ $('display').classList.toggle('hidden',mode!=='display');
+ $('control').classList.toggle('hidden',mode!=='control');
+ $('status').textContent='الحالة: وضع '+(mode==='display'?'العرض':'التحكم')+' مفعل.';
+ if(!peer) initPeer(mode);
+ if(mode==='control') startCamera();
+}
+function initPeer(mode){
+ if(!window.Peer){$('status').textContent='تعذر تحميل خدمة الربط. تحققي من الإنترنت.';return}
+ peer=new Peer();
+ peer.on('open',id=>{ $('myId').textContent=id; $('controlId').textContent=id; });
+ peer.on('connection',c=>{conn=c; setupConn(); $('status').textContent='تم اتصال الجهاز الآخر.';});
+ peer.on('error',e=>{$('status').textContent='مشكلة اتصال: '+e.type;});
+}
+function setupConn(){
+ if(!conn)return;
+ conn.on('data',cmd=>{if(cmd==='next')next();if(cmd==='previous')previous();if(cmd==='pause')pause();if(cmd==='play')play();});
+ conn.on('open',()=>$('status').textContent='الجهازان متصلان.');
+}
+function connectPeer(){
+ const id=$('peerId').value.trim(); if(!id)return alert('اكتبي رمز جوال التحكم أولًا.');
+ conn=peer.connect(id);setupConn();
+}
+function connectDisplay(){
+ const id=$('displayId').value.trim();if(!id)return alert('اكتبي رمز جوال العرض أولًا.');
+ conn=peer.connect(id);setupConn();
+}
+function send(cmd){if(conn&&conn.open)conn.send(cmd);else $('status').textContent='لم يتم الربط بعد. استخدمي رمز الجهاز الآخر.';}
+$('mediaFiles').addEventListener('change',e=>{
+ urls.forEach(URL.revokeObjectURL);urls=[];
+ files=Array.from(e.target.files||[]);index=0;
+ urls=files.map(f=>URL.createObjectURL(f));render();
+});
+function render(){
+ const stage=$('stage');stage.innerHTML='';
+ if(!files.length){stage.textContent='اختاري ملفات للعرض.';$('counter').textContent='';return}
+ const f=files[index],url=urls[index];
+ if(f.type.startsWith('video/')){
+  const v=document.createElement('video');v.src=url;v.controls=true;v.autoplay=playing;v.loop=true;v.playsInline=true;stage.appendChild(v);
+ }else{
+  const img=document.createElement('img');img.id='preview';img.src=url;img.alt='الصورة المختارة';stage.appendChild(img);
+ }
+ $('counter').textContent=(index+1)+' / '+files.length;
+}
+function next(){if(!files.length)return;index=(index+1)%files.length;render();if(conn&&conn.open)conn.send('next');}
+function previous(){if(!files.length)return;index=(index-1+files.length)%files.length;render();if(conn&&conn.open)conn.send('previous');}
+function pause(){playing=false;const v=$('stage').querySelector('video');if(v)v.pause();}
+function play(){playing=true;const v=$('stage').querySelector('video');if(v)v.play().catch(()=>{});}
+function togglePlay(){const v=$('stage').querySelector('video');if(v){if(v.paused)play();else pause();}}
+async function startCamera(){
+ try{$('camera').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});}
+ catch(e){$('status').textContent='لم نتمكن من فتح الكاميرا. تأكدي من إذن الكاميرا وأن الصفحة تعمل عبر HTTPS.';}
+}
+</script>
+</body></html>
