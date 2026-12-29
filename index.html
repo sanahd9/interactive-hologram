@@ -500,6 +500,7 @@ function removeMinimizeButton(){
 let handsDetector = null;
 let handLoopRunning = false;
 let openPalmDetected = false;
+  let handGestureLatched = false;
 let lastHandCommand = 0;
 
 function handleHandResults(results){
@@ -517,17 +518,34 @@ function handleHandResults(results){
     [20,18]
   ];
 
-  const openPalm = fingers.every(([tip,pip]) =>
+  const extended = fingers.map(([tip,pip]) =>
     landmarks[tip].y < landmarks[pip].y
   );
 
-  if(
-    openPalm &&
-    !openPalmDetected &&
-    Date.now()-lastHandCommand > 1200
-  ){
-    send('next');
-    lastHandCommand = Date.now();
+  const openPalm = extended.every(Boolean);
+
+  const victory =
+    extended[0] &&
+    extended[1] &&
+    !extended[2] &&
+    !extended[3];
+
+  const now = Date.now();
+
+  if(!handGestureLatched && now-lastHandCommand > 1200){
+    if(openPalm){
+      send('next');
+      lastHandCommand = now;
+      handGestureLatched = true;
+    }else if(victory){
+      send('previous');
+      lastHandCommand = now;
+      handGestureLatched = true;
+    }
+  }
+
+  if(!openPalm && !victory){
+    handGestureLatched = false;
   }
 
   openPalmDetected = openPalm;
