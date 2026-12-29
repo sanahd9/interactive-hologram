@@ -192,7 +192,7 @@ button{
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
 <script>
 let peer=null;
 let conn=null;
@@ -495,21 +495,97 @@ function removeMinimizeButton(){
   if(button)button.remove();
 }
 
-/* الكاميرا */
+/* الكاميرا والتعرف على اليد */
+
+let handsDetector = null;
+let handLoopRunning = false;
+let openPalmDetected = false;
+let lastHandCommand = 0;
+
+function handleHandResults(results){
+  const landmarks = results.multiHandLandmarks?.[0];
+
+  if(!landmarks){
+    openPalmDetected = false;
+    return;
+  }
+
+  const fingers = [
+    [8,6],
+    [12,10],
+    [16,14],
+    [20,18]
+  ];
+
+  const openPalm = fingers.every(([tip,pip]) =>
+    landmarks[tip].y < landmarks[pip].y
+  );
+
+  if(
+    openPalm &&
+    !openPalmDetected &&
+    Date.now()-lastHandCommand > 1200
+  ){
+    send('next');
+    lastHandCommand = Date.now();
+  }
+
+  openPalmDetected = openPalm;
+}
+
+async function processHandFrame(){
+  if(!handLoopRunning)return;
+
+  const video = $('camera');
+
+  if(handsDetector && video.readyState >= 2){
+    try{
+      await handsDetector.send({image:video});
+    }catch(e){}
+  }
+
+  requestAnimationFrame(processHandFrame);
+}
 
 async function startCamera(){
   try{
-    if($('camera').srcObject)return;
+    if(!$('camera').srcObject){
+      $('camera').srcObject =
+        await navigator.mediaDevices.getUserMedia({
+          video:{facingMode:'user'},
+          audio:false
+        });
+    }
 
-    $('camera').srcObject=
-      await navigator.mediaDevices.getUserMedia({
-        video:{facingMode:'user'},
-        audio:false
+    if(!handsDetector){
+      if(typeof Hands === 'undefined'){
+        throw new Error('تعذر تحميل مكتبة التعرف على اليد');
+      }
+
+      handsDetector = new Hands({
+        locateFile: file =>
+          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
       });
 
+      handsDetector.setOptions({
+        maxNumHands:1,
+        modelComplexity:0,
+        minDetectionConfidence:0.7,
+        minTrackingConfidence:0.6
+      });
+
+      handsDetector.onResults(handleHandResults);
+    }
+
+    if(!handLoopRunning){
+      handLoopRunning = true;
+      processHandFrame();
+    }
+
+    $('status').textContent='الكاميرا والتعرف على اليد يعملان.';
   }catch(e){
     $('status').textContent=
-      'تعذر فتح الكاميرا. تأكدي من إذن الكاميرا.';
+      'تعذر تشغيل الكاميرا أو التعرف على اليد: '+e.message;
   }
 }
 </script>
