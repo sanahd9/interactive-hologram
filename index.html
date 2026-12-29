@@ -501,13 +501,23 @@ let handLoopRunning = false;
 let openPalmDetected = false;
 let handGestureLatched = false;
 let lastHandCommand = 0;
+  let candidateGesture = null;
+let candidateFrames = 0;
+let neutralFrames = 0;
 
 function handleHandResults(results){
   const landmarks = results.multiHandLandmarks?.[0];
 
   if(!landmarks){
+    candidateGesture = null;
+    candidateFrames = 0;
+    neutralFrames++;
+
+    if(neutralFrames >= 3){
+      handGestureLatched = false;
+    }
+
     openPalmDetected = false;
-    handGestureLatched = false;
     return;
   }
 
@@ -532,7 +542,6 @@ function handleHandResults(results){
 
   const fingersCurled = extended.every(finger => !finger);
 
-  // فحص اتجاه طرف الإبهام مقارنة بالمفصل الذي يسبقه.
   const thumbsUp =
     fingersCurled &&
     landmarks[4].y < landmarks[3].y;
@@ -541,33 +550,54 @@ function handleHandResults(results){
     fingersCurled &&
     landmarks[4].y > landmarks[3].y;
 
+  let gesture = null;
+
+  if(openPalm){
+    gesture = 'next';
+  }else if(victory){
+    gesture = 'previous';
+  }else if(thumbsDown){
+    gesture = 'pause';
+  }else if(thumbsUp){
+    gesture = 'play';
+  }
+
+  if(gesture === null){
+    candidateGesture = null;
+    candidateFrames = 0;
+    neutralFrames++;
+
+    if(neutralFrames >= 3){
+      handGestureLatched = false;
+    }
+
+    openPalmDetected = false;
+    return;
+  }
+
+  neutralFrames = 0;
+  openPalmDetected = openPalm;
+
+  if(handGestureLatched)return;
+
+  if(candidateGesture === gesture){
+    candidateFrames++;
+  }else{
+    candidateGesture = gesture;
+    candidateFrames = 1;
+  }
+
   const now = Date.now();
 
-  if(!handGestureLatched && now-lastHandCommand > 1200){
-    if(openPalm){
-      send('next');
-      lastHandCommand = now;
-      handGestureLatched = true;
-    }else if(victory){
-      send('previous');
-      lastHandCommand = now;
-      handGestureLatched = true;
-    }else if(thumbsDown){
-      send('pause');
-      lastHandCommand = now;
-      handGestureLatched = true;
-    }else if(thumbsUp){
-      send('play');
-      lastHandCommand = now;
-      handGestureLatched = true;
-    }
-  }
+  if(candidateFrames >= 5 && now-lastHandCommand > 900){
+    send(gesture);
 
-  if(!openPalm && !victory && !thumbsUp && !thumbsDown){
-    handGestureLatched = false;
-  }
+    lastHandCommand = now;
+    handGestureLatched = true;
 
-  openPalmDetected = openPalm;
+    candidateGesture = null;
+    candidateFrames = 0;
+  }
 }
 
 async function processHandFrame(){
