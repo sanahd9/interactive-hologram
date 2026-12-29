@@ -1,12 +1,11 @@
-
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Interactive Hologram</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Interactive Hologram</title>
 
 <style>
 :root{
@@ -185,7 +184,7 @@ button{
 <button onclick="connectDisplay()">اتصال بجوال العرض</button>
 
 <p class="small">
-الإيماءات غير مفعّلة في هذه النسخة.
+الإيماءات: كف مفتوح للتالي، علامة النصر للسابق، إبهام للأسفل للإيقاف، وإبهام للأعلى للتشغيل.
 </p>
 </section>
 
@@ -500,8 +499,9 @@ function removeMinimizeButton(){
 let handsDetector = null;
 let handLoopRunning = false;
 let openPalmDetected = false;
-  let handGestureLatched = false;
+let handGestureLatched = false;
 let lastHandCommand = 0;
+
 function handleHandResults(results){
   const landmarks = results.multiHandLandmarks?.[0];
 
@@ -530,7 +530,16 @@ function handleHandResults(results){
     !extended[2] &&
     !extended[3];
 
-  const fist = extended.every(finger => !finger);
+  const fingersCurled = extended.every(finger => !finger);
+
+  // فحص اتجاه طرف الإبهام مقارنة بالمفصل الذي يسبقه.
+  const thumbsUp =
+    fingersCurled &&
+    landmarks[4].y < landmarks[3].y;
+
+  const thumbsDown =
+    fingersCurled &&
+    landmarks[4].y > landmarks[3].y;
 
   const now = Date.now();
 
@@ -543,14 +552,18 @@ function handleHandResults(results){
       send('previous');
       lastHandCommand = now;
       handGestureLatched = true;
-    }else if(fist){
+    }else if(thumbsDown){
       send('pause');
+      lastHandCommand = now;
+      handGestureLatched = true;
+    }else if(thumbsUp){
+      send('play');
       lastHandCommand = now;
       handGestureLatched = true;
     }
   }
 
-  if(!openPalm && !victory && !fist){
+  if(!openPalm && !victory && !thumbsUp && !thumbsDown){
     handGestureLatched = false;
   }
 
