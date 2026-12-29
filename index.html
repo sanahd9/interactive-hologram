@@ -502,12 +502,12 @@ let handLoopRunning = false;
 let openPalmDetected = false;
   let handGestureLatched = false;
 let lastHandCommand = 0;
-
 function handleHandResults(results){
   const landmarks = results.multiHandLandmarks?.[0];
 
   if(!landmarks){
     openPalmDetected = false;
+    handGestureLatched = false;
     return;
   }
 
@@ -530,6 +530,8 @@ function handleHandResults(results){
     !extended[2] &&
     !extended[3];
 
+  const fist = extended.every(finger => !finger);
+
   const now = Date.now();
 
   if(!handGestureLatched && now-lastHandCommand > 1200){
@@ -541,10 +543,14 @@ function handleHandResults(results){
       send('previous');
       lastHandCommand = now;
       handGestureLatched = true;
+    }else if(fist){
+      send('pause');
+      lastHandCommand = now;
+      handGestureLatched = true;
     }
   }
 
-  if(!openPalm && !victory){
+  if(!openPalm && !victory && !fist){
     handGestureLatched = false;
   }
 
