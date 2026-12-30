@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Interactive Hologram</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Interactive Hologram</title>
 
 <style>
 :root{
@@ -184,7 +184,8 @@ button{
 <button onclick="connectDisplay()">اتصال بجوال العرض</button>
 
 <p class="small">
-الإيماءات: كف مفتوح للتالي، علامة النصر للسابق، إبهام للأسفل للإيقاف، وإبهام للأعلى للتشغيل.
+الإيماءات: 🖐️ كف مفتوح للتالي، ✌️ علامة النصر للسابق،
+👌 علامة OK للتشغيل، 🤙 إشارة شاكا للإيقاف.
 </p>
 </section>
 
@@ -192,6 +193,7 @@ button{
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
 <script>
 let peer=null;
 let conn=null;
@@ -254,8 +256,6 @@ function setupConn(){
   });
 
   conn.on('data',cmd=>{
-    // تنفيذ أوامر التحكم محليًا دون إعادة إرسالها
-
     if(cmd==='next')changeMedia(1);
     if(cmd==='previous')changeMedia(-1);
     if(cmd==='pause')pause();
@@ -409,8 +409,6 @@ function changeMedia(direction){
   render();
 }
 
-// أزرار جوال العرض لا ترسل أوامر للطرف الآخر
-
 function next(){
   changeMedia(1);
 }
@@ -496,135 +494,171 @@ function removeMinimizeButton(){
 
 /* الكاميرا والتعرف على اليد */
 
-let handsDetector = null;
-let handLoopRunning = false;
-let openPalmDetected = false;
-let handGestureLatched = false;
-let lastHandCommand = 0;
-  let candidateGesture = null;
-let candidateFrames = 0;
-let neutralFrames = 0;
+let handsDetector=null;
+let handLoopRunning=false;
+
+let handGestureLatched=false;
+let lastHandCommand=0;
+
+let candidateGesture=null;
+let candidateFrames=0;
+let neutralFrames=0;
+
+/* حساب المسافة بين نقطتين */
+
+function handDistance(a,b){
+  const dx=a.x-b.x;
+  const dy=a.y-b.y;
+
+  return Math.sqrt(dx*dx+dy*dy);
+}
+
+/* التعرف على الإشارات */
 
 function handleHandResults(results){
-  const landmarks = results.multiHandLandmarks?.[0];
+  const landmarks=results.multiHandLandmarks?.[0];
 
   if(!landmarks){
-    candidateGesture = null;
-    candidateFrames = 0;
+    candidateGesture=null;
+    candidateFrames=0;
     neutralFrames++;
 
-    if(neutralFrames >= 3){
-      handGestureLatched = false;
+    if(neutralFrames>=4){
+      handGestureLatched=false;
     }
 
-    openPalmDetected = false;
     return;
   }
 
-  const fingers = [
+  const wrist=landmarks[0];
+
+  // حجم مرجعي للكف
+  const palmSize=handDistance(landmarks[0],landmarks[9]);
+
+  if(palmSize<0.001)return;
+
+  // تحديد امتداد الأصابع باستخدام المسافة من الرسغ
+  const fingerPairs=[
     [8,6],
     [12,10],
     [16,14],
     [20,18]
   ];
 
-  const extended = fingers.map(([tip,pip]) =>
-    landmarks[tip].y < landmarks[pip].y
-  );
+  const extended=fingerPairs.map(([tip,pip])=>{
+    const tipDistance=handDistance(landmarks[tip],wrist);
+    const pipDistance=handDistance(landmarks[pip],wrist);
 
- const openPalm = extended.every(Boolean);
+    return tipDistance>pipDistance*1.12;
+  });
 
-const victory =
-  extended[0] &&
-  extended[1] &&
-  !extended[2] &&
-  !extended[3];
+  const indexExtended=extended[0];
+  const middleExtended=extended[1];
+  const ringExtended=extended[2];
+  const pinkyExtended=extended[3];
 
-const curledCount = extended.filter(f => !f).length;
+  const openPalm=
+    indexExtended &&
+    middleExtended &&
+    ringExtended &&
+    pinkyExtended;
 
-// قياس حجم الكف لتحديد اتجاه الإبهام بهامش أوضح
-const palmSize = Math.abs(landmarks[0].y - landmarks[9].y);
-const thumbDifference = landmarks[4].y - landmarks[3].y;
-const thumbThreshold = palmSize * 0.20;
+  const victory=
+    indexExtended &&
+    middleExtended &&
+    !ringExtended &&
+    !pinkyExtended;
 
-// نقبل الإبهام إذا كانت ثلاثة أصابع على الأقل مطوية
-const fingersMostlyCurled = curledCount >= 3;
+  // علامة OK: الإبهام والسبابة متقاربان
+  const thumbIndexDistance=
+    handDistance(landmarks[4],landmarks[8]);
 
-const thumbsUp =
-  fingersMostlyCurled &&
-  thumbDifference < -thumbThreshold;
+  const okPinch=
+    thumbIndexDistance<palmSize*0.35;
 
-const thumbsDown =
-  fingersMostlyCurled &&
-  thumbDifference > thumbThreshold;
+  const okGesture=
+    okPinch &&
+    middleExtended &&
+    ringExtended &&
+    pinkyExtended;
 
-let gesture = null;
+  // امتداد الإبهام
+  const thumbTipDistance=
+    handDistance(landmarks[4],wrist);
 
-// نعطي إشارات الإبهام الأولوية لمنع الخلط مع السابق والتالي
-if(thumbsUp){
-  gesture = 'play';
-}else if(thumbsDown){
-  gesture = 'pause';
-}else if(openPalm){
-  gesture = 'next';
-}else if(victory){
-  gesture = 'previous';
-}
+  const thumbJointDistance=
+    handDistance(landmarks[3],wrist);
 
-  if(openPalm){
-    gesture = 'next';
+  const thumbExtended=
+    thumbTipDistance>thumbJointDistance*1.12;
+
+  // شاكا: الإبهام والخنصر ممتدان
+  // والسبابة والوسطى والبنصر مطوية
+  const shakaGesture=
+    thumbExtended &&
+    !indexExtended &&
+    !middleExtended &&
+    !ringExtended &&
+    pinkyExtended;
+
+  let gesture=null;
+
+  if(okGesture){
+    gesture='play';
+  }else if(shakaGesture){
+    gesture='pause';
+  }else if(openPalm){
+    gesture='next';
   }else if(victory){
-    gesture = 'previous';
-  }else if(thumbsDown){
-    gesture = 'pause';
-  }else if(thumbsUp){
-    gesture = 'play';
+    gesture='previous';
   }
 
-  if(gesture === null){
-    candidateGesture = null;
-    candidateFrames = 0;
+  // لا نقبل الأمر إلا بعد ظهور وضعية واضحة
+  if(gesture===null){
+    candidateGesture=null;
+    candidateFrames=0;
     neutralFrames++;
 
-    if(neutralFrames >= 3){
-      handGestureLatched = false;
+    if(neutralFrames>=4){
+      handGestureLatched=false;
     }
 
-    openPalmDetected = false;
     return;
   }
 
-  neutralFrames = 0;
-  openPalmDetected = openPalm;
+  neutralFrames=0;
 
   if(handGestureLatched)return;
 
-  if(candidateGesture === gesture){
+  if(candidateGesture===gesture){
     candidateFrames++;
   }else{
-    candidateGesture = gesture;
-    candidateFrames = 1;
+    candidateGesture=gesture;
+    candidateFrames=1;
   }
 
-  const now = Date.now();
+  const now=Date.now();
 
-  if(candidateFrames >= 5 && now-lastHandCommand > 900){
+  // تثبيت الإشارة قبل إرسال الأمر
+  if(candidateFrames>=7 && now-lastHandCommand>1000){
     send(gesture);
 
-    lastHandCommand = now;
-    handGestureLatched = true;
+    lastHandCommand=now;
+    handGestureLatched=true;
 
-    candidateGesture = null;
-    candidateFrames = 0;
+    candidateGesture=null;
+    candidateFrames=0;
   }
 }
+
+/* معالجة إطارات الكاميرا */
 
 async function processHandFrame(){
   if(!handLoopRunning)return;
 
-  const video = $('camera');
+  const video=$('camera');
 
-  if(handsDetector && video.readyState >= 2){
+  if(handsDetector && video.readyState>=2){
     try{
       await handsDetector.send({image:video});
     }catch(e){}
@@ -633,10 +667,12 @@ async function processHandFrame(){
   requestAnimationFrame(processHandFrame);
 }
 
+/* تشغيل الكاميرا */
+
 async function startCamera(){
   try{
     if(!$('camera').srcObject){
-      $('camera').srcObject =
+      $('camera').srcObject=
         await navigator.mediaDevices.getUserMedia({
           video:{facingMode:'user'},
           audio:false
@@ -644,12 +680,12 @@ async function startCamera(){
     }
 
     if(!handsDetector){
-      if(typeof Hands === 'undefined'){
+      if(typeof Hands==='undefined'){
         throw new Error('تعذر تحميل مكتبة التعرف على اليد');
       }
 
-      handsDetector = new Hands({
-        locateFile: file =>
+      handsDetector=new Hands({
+        locateFile:file=>
           `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
       });
 
@@ -664,11 +700,12 @@ async function startCamera(){
     }
 
     if(!handLoopRunning){
-      handLoopRunning = true;
+      handLoopRunning=true;
       processHandFrame();
     }
 
     $('status').textContent='الكاميرا والتعرف على اليد يعملان.';
+
   }catch(e){
     $('status').textContent=
       'تعذر تشغيل الكاميرا أو التعرف على اليد: '+e.message;
