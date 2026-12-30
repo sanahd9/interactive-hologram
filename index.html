@@ -185,7 +185,7 @@ button{
 
 <p class="small">
 الإيماءات: 🖐️ كف مفتوح للتالي، ✌️ علامة النصر للسابق،
-👌 علامة OK للتشغيل، 🤙 إشارة شاكا للإيقاف.
+👍 لايك للتشغيل، 👎 ديس لايك للإيقاف.
 </p>
 </section>
 
@@ -513,14 +513,20 @@ function handDistance(a,b){
   return Math.sqrt(dx*dx+dy*dy);
 }
 
+/* إعادة ضبط الإشارة المرشحة */
+
+function resetGestureCandidate(){
+  candidateGesture=null;
+  candidateFrames=0;
+}
+
 /* التعرف على الإشارات */
 
 function handleHandResults(results){
   const landmarks=results.multiHandLandmarks?.[0];
 
   if(!landmarks){
-    candidateGesture=null;
-    candidateFrames=0;
+    resetGestureCandidate();
     neutralFrames++;
 
     if(neutralFrames>=4){
@@ -535,9 +541,12 @@ function handleHandResults(results){
   // حجم مرجعي للكف
   const palmSize=handDistance(landmarks[0],landmarks[9]);
 
-  if(palmSize<0.001)return;
+  if(palmSize<0.001){
+    resetGestureCandidate();
+    return;
+  }
 
-  // تحديد امتداد الأصابع باستخدام المسافة من الرسغ
+  // تحديد امتداد الأصابع الأربعة
   const fingerPairs=[
     [8,6],
     [12,10],
@@ -557,6 +566,7 @@ function handleHandResults(results){
   const ringExtended=extended[2];
   const pinkyExtended=extended[3];
 
+  // الإشارات القديمة التي كانت تعمل
   const openPalm=
     indexExtended &&
     middleExtended &&
@@ -569,43 +579,65 @@ function handleHandResults(results){
     !ringExtended &&
     !pinkyExtended;
 
-  // علامة OK: الإبهام والسبابة متقاربان
-  const thumbIndexDistance=
-    handDistance(landmarks[4],landmarks[8]);
-
-  const okPinch=
-    thumbIndexDistance<palmSize*0.35;
-
-  const okGesture=
-    okPinch &&
-    middleExtended &&
-    ringExtended &&
-    pinkyExtended;
-
-  // امتداد الإبهام
-  const thumbTipDistance=
-    handDistance(landmarks[4],wrist);
-
-  const thumbJointDistance=
-    handDistance(landmarks[3],wrist);
-
-  const thumbExtended=
-    thumbTipDistance>thumbJointDistance*1.12;
-
-  // شاكا: الإبهام والخنصر ممتدان
-  // والسبابة والوسطى والبنصر مطوية
-  const shakaGesture=
-    thumbExtended &&
+  // التأكد من انثناء الأصابع الأربعة
+  const fourFingersCurled=
     !indexExtended &&
     !middleExtended &&
     !ringExtended &&
-    pinkyExtended;
+    !pinkyExtended;
+
+  /*
+    التعرف على الإبهام:
+
+    النقطة 2 = قاعدة الإبهام
+    النقطة 4 = طرف الإبهام
+
+    في إشارة اللايك:
+    طرف الإبهام أعلى من قاعدته.
+
+    في إشارة الديس لايك:
+    طرف الإبهام أسفل من قاعدته.
+
+    نستخدم حجم الكف لتحديد حد أدنى للحركة
+    حتى لا نخلط الإشارة مع حركة بسيطة.
+  */
+
+  const thumbBase=landmarks[2];
+  const thumbTip=landmarks[4];
+
+  const thumbDX=thumbTip.x-thumbBase.x;
+  const thumbDY=thumbTip.y-thumbBase.y;
+
+  const thumbVerticalDistance=Math.abs(thumbDY);
+
+  // يجب أن يكون الإبهام ممتدًا بوضوح
+  const thumbHasEnoughLength=
+    handDistance(thumbTip,thumbBase)>palmSize*0.45;
+
+  // يجب أن يكون اتجاه الإبهام أقرب إلى العمودي
+  const thumbIsVertical=
+    Math.abs(thumbDY)>Math.abs(thumbDX)*0.75;
+
+  // الإبهام للأعلى
+  const thumbsUp=
+    fourFingersCurled &&
+    thumbHasEnoughLength &&
+    thumbIsVertical &&
+    thumbDY<-(palmSize*0.35);
+
+  // الإبهام للأسفل
+  const thumbsDown=
+    fourFingersCurled &&
+    thumbHasEnoughLength &&
+    thumbIsVertical &&
+    thumbDY>(palmSize*0.35);
 
   let gesture=null;
 
-  if(okGesture){
+  // ترتيب الأولوية
+  if(thumbsUp){
     gesture='play';
-  }else if(shakaGesture){
+  }else if(thumbsDown){
     gesture='pause';
   }else if(openPalm){
     gesture='next';
@@ -613,10 +645,9 @@ function handleHandResults(results){
     gesture='previous';
   }
 
-  // لا نقبل الأمر إلا بعد ظهور وضعية واضحة
+  // لا توجد إشارة واضحة
   if(gesture===null){
-    candidateGesture=null;
-    candidateFrames=0;
+    resetGestureCandidate();
     neutralFrames++;
 
     if(neutralFrames>=4){
@@ -628,8 +659,10 @@ function handleHandResults(results){
 
   neutralFrames=0;
 
+  // منع تكرار الأمر حتى تعود اليد للوضع المحايد
   if(handGestureLatched)return;
 
+  // التأكد من ثبات الإشارة
   if(candidateGesture===gesture){
     candidateFrames++;
   }else{
@@ -639,15 +672,14 @@ function handleHandResults(results){
 
   const now=Date.now();
 
-  // تثبيت الإشارة قبل إرسال الأمر
-  if(candidateFrames>=7 && now-lastHandCommand>1000){
+  // إرسال الأمر بعد ثبات الإشارة
+  if(candidateFrames>=8 && now-lastHandCommand>1000){
     send(gesture);
 
     lastHandCommand=now;
     handGestureLatched=true;
 
-    candidateGesture=null;
-    candidateFrames=0;
+    resetGestureCandidate();
   }
 }
 
@@ -664,7 +696,9 @@ async function processHandFrame(){
     }catch(e){}
   }
 
-  requestAnimationFrame(processHandFrame);
+  if(handLoopRunning){
+    requestAnimationFrame(processHandFrame);
+  }
 }
 
 /* تشغيل الكاميرا */
