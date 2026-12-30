@@ -532,25 +532,44 @@ function handleHandResults(results){
     landmarks[tip].y < landmarks[pip].y
   );
 
-  const openPalm = extended.every(Boolean);
+ const openPalm = extended.every(Boolean);
 
-  const victory =
-    extended[0] &&
-    extended[1] &&
-    !extended[2] &&
-    !extended[3];
+const victory =
+  extended[0] &&
+  extended[1] &&
+  !extended[2] &&
+  !extended[3];
 
-  const fingersCurled = extended.every(finger => !finger);
+const curledCount = extended.filter(f => !f).length;
 
-  const thumbsUp =
-    fingersCurled &&
-    landmarks[4].y < landmarks[3].y;
+// قياس حجم الكف لتحديد اتجاه الإبهام بهامش أوضح
+const palmSize = Math.abs(landmarks[0].y - landmarks[9].y);
+const thumbDifference = landmarks[4].y - landmarks[3].y;
+const thumbThreshold = palmSize * 0.20;
 
-  const thumbsDown =
-    fingersCurled &&
-    landmarks[4].y > landmarks[3].y;
+// نقبل الإبهام إذا كانت ثلاثة أصابع على الأقل مطوية
+const fingersMostlyCurled = curledCount >= 3;
 
-  let gesture = null;
+const thumbsUp =
+  fingersMostlyCurled &&
+  thumbDifference < -thumbThreshold;
+
+const thumbsDown =
+  fingersMostlyCurled &&
+  thumbDifference > thumbThreshold;
+
+let gesture = null;
+
+// نعطي إشارات الإبهام الأولوية لمنع الخلط مع السابق والتالي
+if(thumbsUp){
+  gesture = 'play';
+}else if(thumbsDown){
+  gesture = 'pause';
+}else if(openPalm){
+  gesture = 'next';
+}else if(victory){
+  gesture = 'previous';
+}
 
   if(openPalm){
     gesture = 'next';
